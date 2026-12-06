@@ -1,0 +1,537 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Primitive Helpers ─────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.size() > 0
+        && request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(val) {
+      return val is string
+        && val.size() >= 3
+        && val.size() <= 160
+        && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && userEmail() == 'sylvesterjones557@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isBoundedStringList(val, maxSize) {
+      return val is list
+        && val.size() <= maxSize
+        && (val.size() == 0 || (val[0] is string && val[0].size() <= 160));
+    }
+
+    function isBoundedMapList(val, maxSize) {
+      return val is list
+        && val.size() <= maxSize
+        && (val.size() == 0 || val[0] is map);
+    }
+
+    // ─── Validation Blueprints ─────────────────────────────────────────
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'name', 'addedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidEmail(data.email)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isOptionalString(data, 'addedBy', 160)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidEmail(data.email)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'judge', 'viewer']
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEventConfig(data) {
+      return data.keys().hasAll([
+          'title', 'collegeName', 'department', 'academicYear', 'status',
+          'blindScoring', 'aggregationRule', 'targetMaxMarks', 'benchmarkScore', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'collegeName', 'department', 'academicYear',
+          'presentationDate', 'venue', 'batchesSummary', 'status', 'coordinatorName',
+          'lockDeadline', 'blindScoring', 'hideStudentIdentity', 'requireFeedbackOnSubmit',
+          'aggregationRule', 'minJudgesPerProject', 'maxJudgesPerProject',
+          'targetMaxMarks', 'benchmarkScore', 'varianceThreshold', 'seeded', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 180
+        && isOptionalString(data, 'description', 1000)
+        && data.collegeName is string && data.collegeName.size() >= 2 && data.collegeName.size() <= 160
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 160
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 32
+        && isOptionalString(data, 'presentationDate', 80)
+        && isOptionalString(data, 'venue', 160)
+        && isOptionalString(data, 'batchesSummary', 160)
+        && data.status in ['draft', 'scheduled', 'evaluating', 'completed']
+        && isOptionalString(data, 'coordinatorName', 120)
+        && isOptionalString(data, 'lockDeadline', 64)
+        && data.blindScoring is bool
+        && (!('hideStudentIdentity' in data) || data.hideStudentIdentity is bool)
+        && (!('requireFeedbackOnSubmit' in data) || data.requireFeedbackOnSubmit is bool)
+        && data.aggregationRule in ['average', 'median', 'trimmed_mean', 'highest']
+        && (!('minJudgesPerProject' in data) || (data.minJudgesPerProject is number && data.minJudgesPerProject >= 1 && data.minJudgesPerProject <= 15))
+        && (!('maxJudgesPerProject' in data) || (data.maxJudgesPerProject is number && data.maxJudgesPerProject >= 1 && data.maxJudgesPerProject <= 15))
+        && data.targetMaxMarks is number && data.targetMaxMarks > 0 && data.targetMaxMarks <= 1000
+        && data.benchmarkScore is number && data.benchmarkScore >= 0 && data.benchmarkScore <= 1000
+        && (!('varianceThreshold' in data) || (data.varianceThreshold is number && data.varianceThreshold >= 1 && data.varianceThreshold <= 100))
+        && (!('seeded' in data) || data.seeded is bool)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'body', 'severity', 'audience', 'active', 'postedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'body', 'severity', 'audience', 'active', 'postedBy', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 1200
+        && data.severity in ['info', 'warning', 'urgent']
+        && data.audience in ['all', 'judges', 'admins']
+        && data.active is bool
+        && data.postedBy is string && data.postedBy.size() >= 1 && data.postedBy.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCriterion(data) {
+      return data.keys().hasAll(['name', 'maxMarks', 'order', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'description', 'guidance', 'category', 'maxMarks', 'order', 'active', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && isOptionalString(data, 'description', 400)
+        && isOptionalString(data, 'guidance', 600)
+        && isOptionalString(data, 'category', 64)
+        && data.maxMarks is number && data.maxMarks > 0 && data.maxMarks <= 500
+        && data.order is number && data.order >= 0 && data.order <= 100
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['registerNo', 'name', 'department', 'cohort', 'academicYear', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['registerNo', 'name', 'department', 'cohort', 'academicYear', 'email', 'phone', 'projectId', 'projectCode', 'createdAt', 'updatedAt'])
+        && data.registerNo is string && data.registerNo.size() >= 2 && data.registerNo.size() <= 32 && data.registerNo.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 100
+        && data.cohort is string && data.cohort.size() >= 2 && data.cohort.size() <= 64
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 32
+        && isValidEmail(data.email)
+        && isOptionalString(data, 'phone', 32)
+        && isOptionalString(data, 'projectId', 128)
+        && isOptionalString(data, 'projectCode', 32)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJudge(data) {
+      return data.keys().hasAll(['name', 'initials', 'email', 'affiliation', 'panel', 'targetLoad', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'initials', 'email', 'affiliation', 'department', 'designation',
+          'specialization', 'panel', 'phone', 'targetLoad', 'active', 'linkedUid', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.initials is string && data.initials.size() >= 1 && data.initials.size() <= 4
+        && isValidEmail(data.email)
+        && data.affiliation in ['Faculty', 'External', 'Industry']
+        && isOptionalString(data, 'department', 120)
+        && isOptionalString(data, 'designation', 120)
+        && isOptionalString(data, 'specialization', 160)
+        && data.panel is string && data.panel.size() >= 1 && data.panel.size() <= 40
+        && isOptionalString(data, 'phone', 32)
+        && data.targetLoad is number && data.targetLoad >= 1 && data.targetLoad <= 100
+        && data.active is bool
+        && isOptionalString(data, 'linkedUid', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'code', 'title', 'category', 'department', 'cohort', 'programme', 'academicYear',
+          'projectType', 'status', 'teamMembers', 'assignedJudgeIds', 'assignedJudgeEmails',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'title', 'description', 'category', 'department', 'cohort', 'programme',
+          'academicYear', 'projectType', 'facultyGuide', 'panel', 'panelSlot', 'room',
+          'repoUrl', 'deckUrl', 'status', 'teamMembers', 'assignedJudgeIds',
+          'assignedJudgeEmails', 'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 3 && data.code.size() <= 32 && data.code.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 180
+        && isOptionalString(data, 'description', 2500)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
+        && data.cohort is string && data.cohort.size() >= 1 && data.cohort.size() <= 64
+        && data.programme in ['B.Sc', 'M.Sc']
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 32
+        && data.projectType in ['individual', 'team']
+        && isOptionalString(data, 'facultyGuide', 120)
+        && isOptionalString(data, 'panel', 40)
+        && isOptionalString(data, 'panelSlot', 48)
+        && isOptionalString(data, 'room', 64)
+        && isOptionalString(data, 'repoUrl', 300)
+        && isOptionalString(data, 'deckUrl', 300)
+        && data.status in ['scheduled', 'in_progress', 'evaluating', 'finalized']
+        && isBoundedMapList(data.teamMembers, 6)
+        && isBoundedStringList(data.assignedJudgeIds, 15)
+        && isBoundedStringList(data.assignedJudgeEmails, 15)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAssignment(data) {
+      return data.keys().hasAll([
+          'projectId', 'projectCode', 'projectTitle', 'programme',
+          'judgeId', 'judgeName', 'judgeEmail', 'status', 'assignedBy', 'assignedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'projectId', 'projectCode', 'projectTitle', 'programme',
+          'judgeId', 'judgeName', 'judgeEmail', 'panel', 'status', 'assignedBy', 'assignedAt', 'updatedAt'
+        ])
+        && isValidId(data.projectId)
+        && data.projectCode is string && data.projectCode.size() >= 2 && data.projectCode.size() <= 32
+        && data.projectTitle is string && data.projectTitle.size() >= 2 && data.projectTitle.size() <= 180
+        && data.programme in ['B.Sc', 'M.Sc']
+        && isValidId(data.judgeId)
+        && data.judgeName is string && data.judgeName.size() >= 2 && data.judgeName.size() <= 120
+        && isValidEmail(data.judgeEmail)
+        && isOptionalString(data, 'panel', 40)
+        && data.status in ['pending', 'draft', 'submitted', 'reopened']
+        && data.assignedBy is string && data.assignedBy.size() >= 1 && data.assignedBy.size() <= 160
+        && data.assignedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvaluation(data) {
+      return data.keys().hasAll([
+          'assignmentId', 'projectId', 'projectCode', 'projectTitle',
+          'judgeId', 'judgeName', 'judgeEmail', 'status', 'scores',
+          'totalScore', 'maxScore', 'revisionCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'assignmentId', 'projectId', 'projectCode', 'projectTitle',
+          'judgeId', 'judgeName', 'judgeEmail', 'judgeUid', 'status', 'scores',
+          'totalScore', 'maxScore', 'feedback', 'strengths', 'improvements',
+          'recommendation', 'submittedAt', 'reopenedAt', 'reopenedBy',
+          'reopenedReason', 'revisionCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.assignmentId)
+        && isValidId(data.projectId)
+        && data.projectCode is string && data.projectCode.size() >= 2 && data.projectCode.size() <= 32
+        && data.projectTitle is string && data.projectTitle.size() >= 2 && data.projectTitle.size() <= 180
+        && isValidId(data.judgeId)
+        && data.judgeName is string && data.judgeName.size() >= 2 && data.judgeName.size() <= 120
+        && isValidEmail(data.judgeEmail)
+        && isOptionalString(data, 'judgeUid', 128)
+        && data.status in ['pending', 'draft', 'submitted', 'reopened']
+        && data.scores is map && data.scores.size() <= 30
+        && data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 1000
+        && data.maxScore is number && data.maxScore > 0 && data.maxScore <= 1000
+        && data.totalScore <= data.maxScore
+        && isOptionalString(data, 'feedback', 3000)
+        && isOptionalString(data, 'strengths', 1500)
+        && isOptionalString(data, 'improvements', 1500)
+        && (!('recommendation' in data) || data.recommendation in ['', 'distinction', 'merit', 'pass', 'revise'])
+        && (!('submittedAt' in data) || data.submittedAt == null || data.submittedAt is timestamp)
+        && (!('reopenedAt' in data) || data.reopenedAt == null || data.reopenedAt is timestamp)
+        && isOptionalString(data, 'reopenedBy', 160)
+        && isOptionalString(data, 'reopenedReason', 500)
+        && data.revisionCount is number && data.revisionCount >= 0 && data.revisionCount <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'action', 'entityType', 'entityId', 'entityLabel',
+          'actorEmail', 'actorName', 'actorRole', 'details', 'timestamp'
+        ])
+        && data.keys().hasOnly([
+          'action', 'entityType', 'entityId', 'entityLabel',
+          'actorEmail', 'actorName', 'actorRole', 'details', 'timestamp'
+        ])
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.entityType in ['project', 'student', 'judge', 'assignment', 'evaluation', 'criteria', 'event', 'access']
+        && data.entityId is string && data.entityId.size() <= 128
+        && data.entityLabel is string && data.entityLabel.size() <= 180
+        && isValidEmail(data.actorEmail)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.actorRole in ['admin', 'judge']
+        && data.details is string && data.details.size() <= 1000
+        && data.timestamp is timestamp;
+    }
+
+    // ─── Collection Rules ──────────────────────────────────────────────
+
+    // 1. Admin role registry (admin-only writes; owner can read own doc)
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'addedBy']);
+      allow delete: if isAdmin() && isValidId(uid) && request.auth.uid != uid;
+    }
+
+    // 2. Portal user accounts (no self-assigned privilege escalation)
+    match /users/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(uid) && isValidUserAccount(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (request.auth.uid == uid && incoming().email == userEmail() && incoming().role == 'viewer' && incoming().active == true)
+        );
+      allow update: if isVerifiedUser() && isValidId(uid) && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'active', 'updatedAt']))
+          || (request.auth.uid == uid && incoming().role == existing().role && incoming().active == existing().active
+              && incoming().email == existing().email
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 3. Event configuration (non-PII governance document)
+    match /eventConfig/{configId} {
+      allow get: if isVerifiedUser() && isValidId(configId) && (isAdmin() || configId == 'default');
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(configId) && isValidEventConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(configId) && isValidEventConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 4. Announcements (non-PII notices; audience scoped for non-admins)
+    match /announcements/{announcementId} {
+      allow get: if isVerifiedUser() && isValidId(announcementId)
+        && (isAdmin() || (existing().active == true && existing().audience in ['all', 'judges']));
+      allow list: if isVerifiedUser()
+        && (isAdmin() || (existing().active == true && existing().audience in ['all', 'judges']));
+      allow create: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // 5. Evaluation Criteria (non-PII rubric definitions)
+    match /criteria/{criterionId} {
+      allow get: if isVerifiedUser() && isValidId(criterionId) && (isAdmin() || existing().active == true);
+      allow list: if isVerifiedUser() && (isAdmin() || existing().active == true);
+      allow create: if isAdmin() && isValidId(criterionId) && isValidCriterion(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(criterionId) && isValidCriterion(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(criterionId);
+    }
+
+    // 6. Central Student Directory (STRICT PII ISOLATION — Admin-only)
+    match /students/{studentId} {
+      allow get: if isAdmin() && isValidId(studentId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(studentId) && isValidStudent(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(studentId) && isValidStudent(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(studentId);
+    }
+
+    // 7. Judge Directory (PII restricted to admin or owning judge)
+    match /judges/{judgeId} {
+      allow get: if isVerifiedUser() && isValidId(judgeId)
+        && (isAdmin() || existing().email == userEmail());
+      allow list: if isVerifiedUser()
+        && (isAdmin() || existing().email == userEmail());
+      allow create: if isAdmin() && isValidId(judgeId) && isValidJudge(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(judgeId) && isValidJudge(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().email == userEmail()
+            && incoming().email == existing().email
+            && incoming().active == existing().active
+            && incoming().panel == existing().panel
+            && incoming().targetLoad == existing().targetLoad
+            && incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'specialization', 'linkedUid', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(judgeId);
+    }
+
+    // 8. Projects (Admin or explicitly assigned judge only)
+    match /projects/{projectId} {
+      allow get: if isVerifiedUser() && isValidId(projectId)
+        && (isAdmin() || userEmail() in existing().assignedJudgeEmails);
+      allow list: if isVerifiedUser()
+        && (isAdmin() || userEmail() in existing().assignedJudgeEmails);
+      allow create: if isAdmin() && isValidId(projectId) && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(projectId) && isValidProject(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // 9. Judge Assignments (Admin or owning judge; terminal lock after submitted)
+    match /assignments/{assignmentId} {
+      allow get: if isVerifiedUser() && isValidId(assignmentId)
+        && (isAdmin() || existing().judgeEmail == userEmail());
+      allow list: if isVerifiedUser()
+        && (isAdmin() || existing().judgeEmail == userEmail());
+      allow create: if isAdmin() && isValidId(assignmentId) && isValidAssignment(incoming())
+        && incoming().assignedAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(assignmentId) && isValidAssignment(incoming())
+        && incoming().projectId == existing().projectId
+        && incoming().judgeId == existing().judgeId
+        && incoming().judgeEmail == existing().judgeEmail
+        && incoming().assignedAt == existing().assignedAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().judgeEmail == userEmail()
+            && existing().status in ['pending', 'draft', 'reopened']
+            && incoming().status in ['draft', 'submitted']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(assignmentId);
+    }
+
+    // 10. Independent Judge Evaluations (strictly isolated + terminal lock)
+    match /evaluations/{evalId} {
+      allow get: if isVerifiedUser() && isValidId(evalId)
+        && (isAdmin() || existing().judgeEmail == userEmail());
+      allow list: if isVerifiedUser()
+        && (isAdmin() || existing().judgeEmail == userEmail());
+      allow create: if isVerifiedUser() && isValidId(evalId) && isValidEvaluation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().judgeEmail == userEmail()
+            && incoming().status in ['draft', 'submitted']
+            && exists(/databases/$(database)/documents/assignments/$(incoming().assignmentId))
+            && get(/databases/$(database)/documents/assignments/$(incoming().assignmentId)).data.judgeEmail == userEmail()
+          )
+        );
+      allow update: if isVerifiedUser() && isValidId(evalId) && isValidEvaluation(incoming())
+        && incoming().assignmentId == existing().assignmentId
+        && incoming().projectId == existing().projectId
+        && incoming().judgeId == existing().judgeId
+        && incoming().judgeEmail == existing().judgeEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin (can reopen locked submissions or update via preview)
+          isAdmin()
+          || (
+            // Tier 2: Assigned Judge — save draft or submit ONLY while unlocked
+            existing().judgeEmail == userEmail()
+            && existing().status in ['pending', 'draft', 'reopened']
+            && incoming().status in ['draft', 'submitted']
+            && incoming().revisionCount >= existing().revisionCount
+            && incoming().revisionCount <= existing().revisionCount + 1
+            && (incoming().status != 'submitted' || incoming().submittedAt == request.time)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'scores', 'totalScore', 'maxScore', 'feedback', 'strengths',
+              'improvements', 'recommendation', 'status', 'submittedAt',
+              'judgeUid', 'revisionCount', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(evalId);
+    }
+
+    // 11. Immutable Audit Trail (append-only; judges can only log own judge actions)
+    match /auditLogs/{logId} {
+      allow get: if isVerifiedUser() && isValidId(logId)
+        && (isAdmin() || existing().actorEmail == userEmail());
+      allow list: if isVerifiedUser()
+        && (isAdmin() || existing().actorEmail == userEmail());
+      allow create: if isVerifiedUser() && isValidId(logId) && isValidAuditLog(incoming())
+        && incoming().timestamp == request.time
+        && (
+          (isAdmin() && incoming().actorRole in ['admin', 'judge'])
+          || (incoming().actorEmail == userEmail() && incoming().actorRole == 'judge')
+        );
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,153 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* iOS 26 Frosted Light tokens */
+  --color-light-canvas: #ECF1F7;
+  --color-light-sidebar: #F5F8FC;
+  --color-light-on-sidebar: #0F172A;
+  --color-light-sidebar-muted: #475569;
+  --color-light-surface: #F8FAFC;
+  --color-light-on-surface: #0F172A;
+  --color-light-surface-secondary: #E4EBF3;
+  --color-light-on-surface-secondary: #0F172A;
+  --color-light-surface-hover: #DAE3EE;
+  --color-light-main-text: #0F172A;
+  --color-light-secondary-text: #475569;
+  --color-light-muted-text: #64748B;
+  --color-light-border: #D3DCE8;
+  --color-light-primary: #2563EB;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-hover: #1D4ED8;
+  --color-light-primary-container: #DBEAFE;
+  --color-light-on-primary-container: #1E3A8A;
+  --color-light-accent: #0F766E;
+  --color-light-on-accent: #FFFFFF;
+  --color-light-accent-container: #CCFBF1;
+  --color-light-on-accent-container: #134E4A;
+  --color-light-success: #15803D;
+  --color-light-on-success: #FFFFFF;
+  --color-light-success-container: #DCFCE7;
+  --color-light-on-success-container: #14532D;
+  --color-light-warning: #B45309;
+  --color-light-on-warning: #FFFFFF;
+  --color-light-warning-container: #FEF3C7;
+  --color-light-on-warning-container: #78350F;
+  --color-light-danger: #DC2626;
+  --color-light-on-danger: #FFFFFF;
+  --color-light-danger-container: #FEE2E2;
+  --color-light-on-danger-container: #7F1D1D;
+
+  /* Obsidian Dark tokens (Primary) */
+  --color-dark-canvas: #08090B;
+  --color-dark-sidebar: #050607;
+  --color-dark-on-sidebar: #F1F3F5;
+  --color-dark-sidebar-muted: #9AA3AE;
+  --color-dark-surface: #111419;
+  --color-dark-on-surface: #F1F3F5;
+  --color-dark-surface-secondary: #191E25;
+  --color-dark-on-surface-secondary: #F1F3F5;
+  --color-dark-surface-hover: #222831;
+  --color-dark-main-text: #F1F3F5;
+  --color-dark-secondary-text: #9AA3AE;
+  --color-dark-muted-text: #737D89;
+  --color-dark-border: #292F38;
+  --color-dark-primary: #75A9D1;
+  --color-dark-on-primary: #08090B;
+  --color-dark-primary-hover: #8AB9DD;
+  --color-dark-primary-container: #142230;
+  --color-dark-on-primary-container: #B9D8F0;
+  --color-dark-accent: #42A99B;
+  --color-dark-on-accent: #08090B;
+  --color-dark-accent-container: #0E2623;
+  --color-dark-on-accent-container: #8FE0D5;
+  --color-dark-success: #35A875;
+  --color-dark-on-success: #08090B;
+  --color-dark-success-container: #0D291D;
+  --color-dark-on-success-container: #8BE3B8;
+  --color-dark-warning: #D5A34D;
+  --color-dark-on-warning: #08090B;
+  --color-dark-warning-container: #2B210E;
+  --color-dark-on-warning-container: #F2D18F;
+  --color-dark-danger: #D46C70;
+  --color-dark-on-danger: #08090B;
+  --color-dark-danger-container: #2D1416;
+  --color-dark-on-danger-container: #F4B4B7;
+
+  /* Radii matching Stitch design system */
+  --radius-sm: 6px;
+  --radius-button: 9px;
+  --radius-input: 9px;
+  --radius-md: 12px;
+  --radius-card: 14px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  /* Spacing helpers */
+  --spacing-page-padding: 28px;
+  --spacing-input-height: 44px;
+  --spacing-sidebar-collapsed: 72px;
+  --spacing-sidebar-expanded: 252px;
+
+  /* Typography */
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-headline: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-title: "Inter", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --font-label: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    font-family: var(--font-body);
+  }
+  html:not(.dark) {
+    color-scheme: light;
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+  }
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* Reusable bento card utility aligning Obsidian Dark & iOS 26 Frosted Light */
+.pems-card {
+  border-radius: 18px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--color-light-border);
+  background-color: color-mix(in srgb, var(--color-light-surface) 80%, transparent);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 6px 24px -6px rgba(15, 23, 42, 0.06);
+}
+.dark .pems-card {
+  border-color: var(--color-dark-border);
+  background-color: var(--color-dark-surface);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-light-muted-text) 35%, transparent);
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-dark-border) 90%, transparent);
+}

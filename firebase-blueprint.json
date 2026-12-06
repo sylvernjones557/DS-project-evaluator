@@ -1,0 +1,332 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator registry document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "addedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Portal user directory document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "judge", "viewer"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "EventConfig": {
+      "title": "EventConfig",
+      "description": "Central event configuration, governance, and scoring policy.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "collegeName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "academicYear": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "presentationDate": { "type": "string", "maxLength": 80 },
+        "venue": { "type": "string", "maxLength": 160 },
+        "batchesSummary": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "evaluating", "completed"] },
+        "coordinatorName": { "type": "string", "maxLength": 120 },
+        "lockDeadline": { "type": "string", "maxLength": 64 },
+        "blindScoring": { "type": "boolean" },
+        "hideStudentIdentity": { "type": "boolean" },
+        "requireFeedbackOnSubmit": { "type": "boolean" },
+        "aggregationRule": { "type": "string", "enum": ["average", "median", "trimmed_mean", "highest"] },
+        "minJudgesPerProject": { "type": "number" },
+        "maxJudgesPerProject": { "type": "number" },
+        "targetMaxMarks": { "type": "number" },
+        "benchmarkScore": { "type": "number" },
+        "varianceThreshold": { "type": "number" },
+        "seeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "collegeName",
+        "department",
+        "academicYear",
+        "status",
+        "blindScoring",
+        "aggregationRule",
+        "targetMaxMarks",
+        "benchmarkScore",
+        "updatedAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Administrative notices displayed on Event Overview and Judge Dashboard.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 1200 },
+        "severity": { "type": "string", "enum": ["info", "warning", "urgent"] },
+        "audience": { "type": "string", "enum": ["all", "judges", "admins"] },
+        "active": { "type": "boolean" },
+        "postedBy": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "severity", "audience", "active", "postedBy", "createdAt", "updatedAt"]
+    },
+    "Criterion": {
+      "title": "Criterion",
+      "description": "Dynamic evaluation rubric criterion configured by administrators.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "guidance": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "maxLength": 64 },
+        "maxMarks": { "type": "number" },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "maxMarks", "order", "active", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Central student directory record containing PII (admin-only access).",
+      "type": "object",
+      "properties": {
+        "registerNo": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "cohort": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "academicYear": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "projectCode": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["registerNo", "name", "department", "cohort", "academicYear", "email", "createdAt", "updatedAt"]
+    },
+    "Judge": {
+      "title": "Judge",
+      "description": "Examiner account record with PII restricted to admin and the owning judge.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "initials": { "type": "string", "minLength": 1, "maxLength": 4 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "affiliation": { "type": "string", "enum": ["Faculty", "External", "Industry"] },
+        "department": { "type": "string", "maxLength": 120 },
+        "designation": { "type": "string", "maxLength": 120 },
+        "specialization": { "type": "string", "maxLength": 160 },
+        "panel": { "type": "string", "maxLength": 40 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "targetLoad": { "type": "number" },
+        "active": { "type": "boolean" },
+        "linkedUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "initials", "email", "affiliation", "panel", "targetLoad", "active", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Registered academic capstone project with bounded non-PII team member summaries and assigned judge indices.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 2500 },
+        "category": { "type": "string", "maxLength": 80 },
+        "department": { "type": "string", "maxLength": 100 },
+        "cohort": { "type": "string", "maxLength": 64 },
+        "programme": { "type": "string", "enum": ["B.Sc", "M.Sc"] },
+        "academicYear": { "type": "string", "maxLength": 32 },
+        "projectType": { "type": "string", "enum": ["individual", "team"] },
+        "facultyGuide": { "type": "string", "maxLength": 120 },
+        "panel": { "type": "string", "maxLength": 40 },
+        "panelSlot": { "type": "string", "maxLength": 48 },
+        "room": { "type": "string", "maxLength": 64 },
+        "repoUrl": { "type": "string", "maxLength": 300 },
+        "deckUrl": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["scheduled", "in_progress", "evaluating", "finalized"] },
+        "teamMembers": { "type": "array", "description": "Bounded array (max 6) of non-PII member summary objects." },
+        "assignedJudgeIds": { "type": "array", "description": "Bounded array (max 15) of assigned judge document IDs." },
+        "assignedJudgeEmails": { "type": "array", "description": "Bounded array (max 15) of lowercased judge emails for rule enforcement." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "title",
+        "category",
+        "department",
+        "cohort",
+        "programme",
+        "academicYear",
+        "projectType",
+        "status",
+        "teamMembers",
+        "assignedJudgeIds",
+        "assignedJudgeEmails",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "Unique project-to-judge allocation keyed deterministically by projectId__judgeId.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectCode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "projectTitle": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "programme": { "type": "string", "enum": ["B.Sc", "M.Sc"] },
+        "judgeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "judgeName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "judgeEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "panel": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "draft", "submitted", "reopened"] },
+        "assignedBy": { "type": "string", "maxLength": 160 },
+        "assignedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId",
+        "projectCode",
+        "projectTitle",
+        "programme",
+        "judgeId",
+        "judgeName",
+        "judgeEmail",
+        "status",
+        "assignedBy",
+        "assignedAt",
+        "updatedAt"
+      ]
+    },
+    "Evaluation": {
+      "title": "Evaluation",
+      "description": "Independent judge evaluation record keyed deterministically by projectId__judgeId. Locked once submitted unless reopened by an admin.",
+      "type": "object",
+      "properties": {
+        "assignmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectCode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "projectTitle": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "judgeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "judgeName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "judgeEmail": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "judgeUid": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "draft", "submitted", "reopened"] },
+        "scores": { "type": "object", "description": "Map of criterionId to awarded numeric mark." },
+        "totalScore": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "feedback": { "type": "string", "maxLength": 3000 },
+        "strengths": { "type": "string", "maxLength": 1500 },
+        "improvements": { "type": "string", "maxLength": 1500 },
+        "recommendation": { "type": "string", "enum": ["", "distinction", "merit", "pass", "revise"] },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "reopenedAt": { "type": "string", "format": "date-time" },
+        "reopenedBy": { "type": "string", "maxLength": 160 },
+        "reopenedReason": { "type": "string", "maxLength": 500 },
+        "revisionCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "assignmentId",
+        "projectId",
+        "projectCode",
+        "projectTitle",
+        "judgeId",
+        "judgeName",
+        "judgeEmail",
+        "status",
+        "scores",
+        "totalScore",
+        "maxScore",
+        "revisionCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable append-only audit trail for administrative and evaluation actions.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "entityType": { "type": "string", "enum": ["project", "student", "judge", "assignment", "evaluation", "criteria", "event", "access"] },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "entityLabel": { "type": "string", "maxLength": 180 },
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["admin", "judge"] },
+        "details": { "type": "string", "maxLength": 1000 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "entityType", "entityId", "entityLabel", "actorEmail", "actorName", "actorRole", "details", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin role registry keyed by Firebase Auth UID."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Signed-in user accounts and role states keyed by Firebase Auth UID."
+    },
+    "/eventConfig/{configId}": {
+      "schema": { "$ref": "#/entities/EventConfig" },
+      "description": "Central event configuration and scoring policy documents."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Active event announcements."
+    },
+    "/criteria/{criterionId}": {
+      "schema": { "$ref": "#/entities/Criterion" },
+      "description": "Dynamic evaluation rubric criteria."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Central student directory containing PII (strictly admin-only)."
+    },
+    "/judges/{judgeId}": {
+      "schema": { "$ref": "#/entities/Judge" },
+      "description": "Judge directory and examiner profiles (owner and admin only)."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Registered academic projects (admin or explicitly assigned judges only)."
+    },
+    "/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/Assignment" },
+      "description": "Deterministic project-to-judge allocations preventing duplicates."
+    },
+    "/evaluations/{evalId}": {
+      "schema": { "$ref": "#/entities/Evaluation" },
+      "description": "Independent judge evaluation records with terminal submission locking."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable append-only audit trail."
+    }
+  }
+}

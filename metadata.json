@@ -1,0 +1,6 @@
+{
+  "name": "PEMS — Loyola College",
+  "description": "Project Evaluation Management System for the Department of Data Science, Loyola College, Chennai.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
